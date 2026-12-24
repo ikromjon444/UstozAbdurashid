@@ -1,0 +1,20 @@
+# Maxfiy kalitlar va tokenlar (ENG MUHIMI!)
+.env
+
+# Virtual muhit va Python kesh fayllari
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Botning vaqtinchalik ma'lumotlar fayllari (ixtiyoriy, lekin tavsiya etiladi)
+news_data.json
+settings.json
+
+# Tahrirlovchi (VS Code, PyCharm) va tizim fayllari
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
