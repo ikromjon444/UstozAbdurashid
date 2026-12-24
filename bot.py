@@ -1,6 +1,8 @@
 """Yangilik va savollarni guruh va kanallarga yuboradigan Telegram bot."""
 import logging
 import os
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from dotenv import load_dotenv
 from google import genai
@@ -18,10 +20,27 @@ MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)  # token logga tushmasin
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 client = genai.Client(api_key=GEMINI_API_KEY,
-                      http_options={"timeout": 60000})  # 60 soniya
+                      http_options={"timeout": 60000})
+
+
+# Render bepul tarifi uchun kichik veb-server
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot ishlamoqda!")
+
+    def log_message(self, format, *args):
+        pass  # ortiqcha loglarni yashirish
+
+
+def run_web_server():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    server.serve_forever()
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -36,6 +55,9 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 
 def main():
+    # Veb-serverni alohida oqimda (thread) ishga tushiramiz
+    threading.Thread(target=run_web_server, daemon=True).start()
+
     app = (Application.builder().token(TELEGRAM_TOKEN)
            .concurrent_updates(True)
            .connect_timeout(30).read_timeout(30)
