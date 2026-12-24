@@ -26,12 +26,16 @@ client = genai.Client(api_key=GEMINI_API_KEY,
                       http_options={"timeout": 60000})
 
 
-# Render bepul tarifi uchun kichik veb-server
+# Render va UptimeRobot uchun kichik veb-server
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"Bot ishlamoqda!")
+
+    def do_HEAD(self):
+        self.send_response(200)
+        self.end_headers()
 
     def log_message(self, format, *args):
         pass  # ortiqcha loglarni yashirish
