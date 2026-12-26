@@ -15,6 +15,7 @@ from telegram.ext import (ApplicationHandlerStop, CallbackQueryHandler,
 import news
 
 FILE = Path(__file__).with_name("settings.json")
+ADMINS_FILE = Path(__file__).with_name("admins.json")
 MAX_TIMES = 10  # kuniga ko'pi bilan nechta vaqt qo'yish mumkin
 
 
@@ -53,8 +54,43 @@ def get_section(kind):
     return load()[kind]
 
 
-def is_admin(user_id):
+def is_owner(user_id):
+    """Bosh admin: .env dagi ADMIN_ID. Uni paneldan o'chirib bo'lmaydi."""
     return str(user_id) == os.getenv("ADMIN_ID", "").strip()
+
+
+def load_admins():
+    """Paneldan qo'shilgan adminlar ID ro'yxati."""
+    if ADMINS_FILE.exists():
+        return json.loads(ADMINS_FILE.read_text(encoding="utf-8"))
+    return []
+
+
+def save_admins(ids):
+    ADMINS_FILE.write_text(json.dumps(ids), encoding="utf-8")
+
+
+def is_admin(user_id):
+    return is_owner(user_id) or user_id in load_admins()
+
+
+async def admins_menu(bot):
+    """Adminlar ro'yxati: ismni bosish o'chiradi."""
+    ids = load_admins()
+    keys = []
+    for user_id in ids:
+        try:
+            name = (await bot.get_chat(user_id)).full_name or str(user_id)
+        except TelegramError:
+            name = str(user_id)
+        keys.append([Button(f"❌ {name} ({user_id})",
+                            callback_data=f"a:admrm{user_id}")])
+    keys.append([Button("➕ Admin qo'shish", callback_data="a:admadd")])
+    keys.append([Button("↩️ Orqaga", callback_data="a:refresh")])
+    text = "👤 Adminlar\n\n" + (
+        "O'chirish uchun adminning ismini bosing." if ids else
+        "Hozircha qo'shimcha admin yo'q.")
+    return text, InlineKeyboardMarkup(keys)
 
 
 def status(section):
@@ -62,7 +98,7 @@ def status(section):
             f"vaqtlar: {', '.join(section['times']) or 'qo`yilmagan'}")
 
 
-def panel():
+def panel(user_id):
     data = load()
     text = ("⚙️ Admin panel\n\n"
             + "".join(f"{TITLES[k]}: {status(data[k])}\n" for k in TITLES)
@@ -74,6 +110,8 @@ def panel():
          Button("📢 Xabar yuborish", callback_data="a:cast")],
         [Button("🔄 Yangilash", callback_data="a:refresh")],
     ]
+    if is_owner(user_id):  # adminlarni faqat bosh admin boshqaradi
+        keys.insert(-1, [Button("👤 Adminlar", callback_data="a:admins")])
     return text, InlineKeyboardMarkup(keys)
 
 
@@ -121,7 +159,7 @@ async def show_id(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def open_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_chat.type == "private" and is_admin(update.effective_user.id):
         context.user_data.clear()
-        text, keys = panel()
+        text, keys = panel(update.effective_user.id)
         await update.message.reply_text(text, reply_markup=keys)
 
 
@@ -212,6 +250,20 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     kind, _, rest = action.partition(":")
     if kind in TITLES and rest:
         await on_section(query, context, kind, rest)
+    elif action.startswith("adm"):
+        if not is_owner(query.from_user.id):
+            await reply("Adminlarni faqat bosh admin boshqaradi.")
+            return
+        if action == "admadd":
+            context.user_data["wait"] = ("admin", None)
+            await reply("Yangi adminning ID raqamini yozing.\n"
+                        "U botga /id deb yozsa, raqamini ko'radi.\n"
+                        "Bekor qilish: /admin")
+            return
+        if action.startswith("admrm"):
+            removed = int(action[5:])
+            save_admins([i for i in load_admins() if i != removed])
+        await show(query, await admins_menu(context.bot))
     elif action == "cast":
         context.user_data["wait"] = ("cast", None)
         await reply("Guruh va kanallarga yuboriladigan xabarni yozing.\n"
@@ -248,7 +300,7 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     else:
-        await show(query, panel())
+        await show(query, panel(query.from_user.id))
 
 
 async def on_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -295,6 +347,19 @@ async def on_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data[kind].update(changes)
         save(data)
         await reply(f"✅ Saqlandi.\n{summary}\n\n/admin")
+    elif action == "admin":
+        if not is_owner(update.effective_user.id):
+            await reply("Adminlarni faqat bosh admin boshqaradi.")
+        elif not re.fullmatch(r"[1-9]\d{4,14}", value):
+            context.user_data["wait"] = wait
+            await reply("ID faqat raqamlardan iborat bo'ladi. Qayta yozing "
+                        "yoki /admin bilan bekor qiling.")
+        elif is_admin(int(value)):
+            await reply("Bu foydalanuvchi allaqachon admin.\n/admin")
+        else:
+            save_admins(load_admins() + [int(value)])
+            text, keys = await admins_menu(context.bot)
+            await reply(f"✅ Admin qo'shildi.\n\n{text}", reply_markup=keys)
     elif action == "cast":
         context.user_data["cast"] = value
         await reply(f"Shu xabar yuborilsinmi?\n\n{value[:3500]}",
