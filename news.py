@@ -419,7 +419,7 @@ def schedule(app, kind, times):
                                 time(hour, minute, tzinfo=TASHKENT), name=kind)
 
 
-def setup(app, client, model, get_section):
+def setup(app, client, model, get_section, allowed):
     """get_section(kind) -> {"enabled", "times", "topic", ...}"""
     lock = asyncio.Lock()
 
@@ -452,17 +452,20 @@ def setup(app, client, model, get_section):
             return bool(sent)
 
     async def is_admin(update):
+        """Faqat bot adminlari (ADMIN_ID va paneldan qo'shilganlar)."""
         chat = update.effective_chat
-        if chat.type == "channel":
-            return True  # kanalga faqat adminlar post yoza oladi
         if chat.type == "private":
             await update.effective_message.reply_text("Bu buyruq guruh yoki kanalda ishlaydi.")
             return False
-        member = await chat.get_member(update.effective_user.id)
-        if member.status not in ("administrator", "creator"):
-            await update.effective_message.reply_text("Bu buyruq faqat adminlar uchun.")
-            return False
-        return True
+        if chat.type == "channel":
+            # kanal postida yozgan odam ko'rinmaydi: kanal adminlari tekshiriladi
+            try:
+                members = await chat.get_administrators()
+            except TelegramError as e:
+                logging.warning("Kanal adminlari olinmadi %s: %r", chat.id, e)
+                return False
+            return any(allowed(m.user.id) for m in members)
+        return allowed(update.effective_user.id)  # begonalarga javob berilmaydi
 
     async def news_on(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if await is_admin(update):

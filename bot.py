@@ -69,7 +69,7 @@ def main():
            .build())
     app.add_error_handler(on_error)
     app.add_handler(CommandHandler("start", start))
-    news.setup(app, client, MODEL, admin.get_section)
+    news.setup(app, client, MODEL, admin.get_section, admin.is_admin)
     admin.setup(app)
     app.run_polling(bootstrap_retries=5)
 
