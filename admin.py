@@ -94,8 +94,8 @@ async def admins_menu(bot):
 
 
 def status(section):
-    return (f"{'✅ yoqilgan' if section['enabled'] else '⛔ ochirilgan'}, "
-            f"vaqtlar: {', '.join(section['times']) or 'qo`yilmagan'}")
+    return (f"{'✅ yoqilgan' if section['enabled'] else '⛔ o‘chirilgan'}, "
+            f"vaqtlar: {', '.join(section['times']) or 'qo‘yilmagan'}")
 
 
 def panel(user_id):
@@ -370,8 +370,8 @@ async def on_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def setup(app):
-    app.add_handler(CommandHandler("id", show_id))
-    app.add_handler(CommandHandler("admin", open_panel))
+    app.add_handler(CommandHandler("id", show_id, filters=filters.UpdateType.MESSAGE))
+    app.add_handler(CommandHandler("admin", open_panel, filters=filters.UpdateType.MESSAGE))
     app.add_handler(CallbackQueryHandler(on_button, pattern="^a:"))
     app.add_handler(MessageHandler(
-        filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, on_input), group=-1)
+        filters.UpdateType.MESSAGE & filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, on_input), group=-1)

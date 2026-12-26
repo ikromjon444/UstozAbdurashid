@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from dotenv import load_dotenv
 from google import genai
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, ContextTypes, filters
 
 import admin
 import news
@@ -68,7 +68,7 @@ def main():
            .write_timeout(30).pool_timeout(30)
            .build())
     app.add_error_handler(on_error)
-    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("start", start, filters=filters.UpdateType.MESSAGE))
     news.setup(app, client, MODEL, admin.get_section, admin.is_admin)
     admin.setup(app)
     app.run_polling(bootstrap_retries=5)

@@ -510,7 +510,7 @@ def setup(app, client, model, get_section, allowed):
 
     for name, handler in (("news_on", news_on), ("news_off", news_off),
                           ("news", news_now), ("savol", quiz_now)):
-        app.add_handler(CommandHandler(name, handler))  # guruh
+        app.add_handler(CommandHandler(name, handler, filters=filters.UpdateType.MESSAGE))  # guruh
         app.add_handler(MessageHandler(                 # kanal
             filters.UpdateType.CHANNEL_POST
             & filters.Regex(rf"^/{name}(@\w+)?\s*$"), handler))
